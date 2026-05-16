@@ -8,6 +8,10 @@ import {
   changeStatusToGraphql,
   changeTypeToGraphql,
 } from '../../constants/changeTypes.js';
+import {
+  linkAssetToChangeRecord as linkAssetToChange,
+  unlinkAssetFromChangeRecord as unlinkAssetFromChange,
+} from '../asset/assetLinkService.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../errors/index.js';
 import { isUserApproverForType } from './changeApproverConfigService.js';
 import { notifyApproversOnSubmit } from './changeApprovalService.js';
@@ -50,9 +54,10 @@ function loadChangeRow(db, id, actorId = null) {
 
 function loadLinkedAssets(db, changeId) {
   return db.prepare(`
-    SELECT a.id, a.asset_number, a.name, a.category, a.lifecycle_status
+    SELECT a.id, a.system_asset_id, a.name, ac.name AS category_name, a.lifecycle_status
     FROM change_request_asset cra
     INNER JOIN asset a ON a.id = cra.asset_id
+    LEFT JOIN asset_category ac ON ac.id = a.category_id
     WHERE cra.change_request_id = ?
     ORDER BY a.name ASC
   `).all(changeId);
@@ -99,9 +104,9 @@ export function mapChangeGraphql(db, row) {
     statusChangedAt: row.status_changed_at,
     linkedAssets: assets.map((a) => ({
       id: a.id,
-      assetNumber: a.asset_number,
+      assetNumber: a.system_asset_id,
       name: a.name,
-      category: a.category,
+      category: a.category_name ?? '',
       lifecycleStatus: assetLifecycleToGraphql(a.lifecycle_status),
     })),
     approvals: approvals.map((a) => ({
@@ -384,35 +389,7 @@ export function linkAssetToChangeRecord(db, actor, changeId, assetId) {
   const row = loadChangeRow(db, changeId, actor.id);
   if (!row) throw new NotFoundError('Change request not found');
   assertCanEditChange(row, actor);
-
-  const asset = db.prepare('SELECT * FROM asset WHERE id = ?').get(assetId);
-  if (!asset) throw new NotFoundError('Asset not found');
-  if (asset.lifecycle_status === 'Retired' || asset.lifecycle_status === 'Disposed') {
-    throw new ValidationError('Retired or disposed assets cannot be linked');
-  }
-
-  const linkId = randomUUID();
-  try {
-    db.prepare(`
-      INSERT INTO change_request_asset (id, change_request_id, asset_id, linked_by_user_id)
-      VALUES (?, ?, ?, ?)
-    `).run(linkId, changeId, assetId, actor.id);
-  } catch (e) {
-    if (String(e.message).includes('UNIQUE')) {
-      throw new ValidationError('Asset is already linked');
-    }
-    throw e;
-  }
-
-  audit(db, {
-    entityType: 'ChangeRequest',
-    entityId: changeId,
-    action: 'change_asset_linked',
-    actorId: actor.id,
-    previousValues: {},
-    newValues: { assetId, assetNumber: asset.asset_number },
-  });
-
+  linkAssetToChange(db, actor, changeId, assetId);
   return getChangeRequest(db, changeId, actor.id);
 }
 
@@ -421,20 +398,6 @@ export function unlinkAssetFromChangeRecord(db, actor, changeId, assetId) {
   const row = loadChangeRow(db, changeId, actor.id);
   if (!row) throw new NotFoundError('Change request not found');
   assertCanEditChange(row, actor);
-
-  const info = db.prepare(
-    'DELETE FROM change_request_asset WHERE change_request_id = ? AND asset_id = ?',
-  ).run(changeId, assetId);
-  if (!info.changes) throw new NotFoundError('Asset link not found');
-
-  audit(db, {
-    entityType: 'ChangeRequest',
-    entityId: changeId,
-    action: 'change_asset_unlinked',
-    actorId: actor.id,
-    previousValues: { assetId },
-    newValues: {},
-  });
-
+  unlinkAssetFromChange(db, actor, changeId, assetId);
   return getChangeRequest(db, changeId, actor.id);
 }

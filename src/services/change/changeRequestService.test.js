@@ -41,13 +41,17 @@ describe('changeRequestService', () => {
       `INSERT INTO users (id, email, name, role, status) VALUES (?, 'adm@test.com', 'Admin', 'admin', 'active')`,
     ).run(adminId);
     db.prepare(
-      `INSERT INTO asset (id, asset_number, name, category, lifecycle_status)
-       VALUES (?, 'AST-001', 'Server', 'Hardware', 'Active')`,
-    ).run(assetActiveId);
+      `INSERT INTO asset (
+        id, system_asset_id, name, category_id, unique_identifier,
+        manufacturer, model, lifecycle_status, created_by
+      ) VALUES (?, 'AST-001', 'Server', 'cat-asset-uncategorized', 'SN-001', 'Dell', 'R740', 'In Use', ?)`,
+    ).run(assetActiveId, adminId);
     db.prepare(
-      `INSERT INTO asset (id, asset_number, name, category, lifecycle_status)
-       VALUES (?, 'AST-002', 'Old PC', 'Hardware', 'Retired')`,
-    ).run(assetRetiredId);
+      `INSERT INTO asset (
+        id, system_asset_id, name, category_id, unique_identifier,
+        manufacturer, model, lifecycle_status, created_by
+      ) VALUES (?, 'AST-002', 'Old PC', 'cat-asset-uncategorized', 'SN-002', 'Dell', 'Optiplex', 'Retired', ?)`,
+    ).run(assetRetiredId, adminId);
     setNormalApprovers(db, adminId, { userIds: [adminId], approvalThreshold: 1 });
   });
 

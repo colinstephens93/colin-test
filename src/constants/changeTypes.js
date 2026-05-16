@@ -34,8 +34,9 @@ const GQL_TO_STATUS = Object.fromEntries(
 );
 
 const ASSET_STATUS_TO_GQL = {
-  Active: 'ACTIVE',
-  'In Maintenance': 'IN_MAINTENANCE',
+  'In Stock': 'IN_STOCK',
+  'In Use': 'IN_USE',
+  'Under Maintenance': 'IN_MAINTENANCE',
   Retired: 'RETIRED',
   Disposed: 'DISPOSED',
 };

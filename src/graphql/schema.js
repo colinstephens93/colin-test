@@ -5,6 +5,7 @@ import { changeResolvers } from './changeResolvers.js';
 import { problemResolvers } from './problemResolvers.js';
 import { reportingResolvers } from './reportingResolvers.js';
 import { notificationResolvers } from './notificationResolvers.js';
+import { assetResolvers } from './assetResolvers.js';
 
 export const typeDefs = `#graphql
 
@@ -95,10 +96,19 @@ export const typeDefs = `#graphql
   }
 
   enum AssetLifecycleStatus {
-    ACTIVE
+    IN_STOCK
+    IN_USE
     IN_MAINTENANCE
     RETIRED
     DISPOSED
+  }
+
+  enum AssetSortField {
+    NAME
+    CATEGORY
+    STATUS
+    ASSIGNED_USER
+    UPDATED_AT
   }
 
   enum ChangeSortField {
@@ -865,6 +875,108 @@ export const typeDefs = `#graphql
     lowPerformingArticles: [KBLowPerformingArticle!]!
   }
 
+  # ─── Asset management (WO #28) ────────────────────────────────────────────
+
+  input AssetFilterInput {
+    search: String
+    categoryId: ID
+    lifecycleStatus: AssetLifecycleStatus
+    assignedUserId: ID
+    assignedDepartmentId: ID
+    includeDeleted: Boolean
+  }
+
+  input AssetSortInput {
+    field: AssetSortField
+    direction: SortDirection
+  }
+
+  input CreateAssetInput {
+    name: String!
+    categoryId: ID!
+    uniqueIdentifier: String!
+    manufacturer: String!
+    model: String!
+    lifecycleStatus: AssetLifecycleStatus!
+    notes: String
+  }
+
+  input UpdateAssetInput {
+    name: String
+    categoryId: ID
+    uniqueIdentifier: String
+    manufacturer: String
+    model: String
+    lifecycleStatus: AssetLifecycleStatus
+    notes: String
+  }
+
+  type AssetCategory {
+    id: ID!
+    name: String!
+    createdAt: String!
+  }
+
+  type Department {
+    id: ID!
+    name: String!
+    createdAt: String!
+  }
+
+  type AssetUserRef {
+    id: ID!
+    email: String!
+    name: String!
+  }
+
+  type AssetLinkedTicket {
+    id: ID!
+    publicNumber: String!
+    title: String!
+    status: String!
+    createdAt: String!
+  }
+
+  type AssetLinkedChangeRecord {
+    id: ID!
+    publicNumber: String!
+    title: String!
+    status: String!
+    plannedStart: String!
+  }
+
+  type Asset {
+    id: ID!
+    systemAssetId: String!
+    name: String!
+    category: AssetCategory!
+    uniqueIdentifier: String!
+    manufacturer: String!
+    model: String!
+    lifecycleStatus: AssetLifecycleStatus!
+    assignedUser: AssetUserRef
+    department: Department
+    assignedAt: String
+    notes: String
+    deletedAt: String
+    linkedTickets: [AssetLinkedTicket!]!
+    linkedChangeRecords: [AssetLinkedChangeRecord!]!
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  type AssetPage {
+    items: [Asset!]!
+    totalCount: Int!
+    page: Int!
+    pageSize: Int!
+  }
+
+  type AssetMutationPayload {
+    asset: Asset!
+    duplicateWarning: String
+  }
+
   # ─── Notifications (WO #15) ───────────────────────────────────────────────
 
   input NotificationFilterInput {
@@ -1056,6 +1168,11 @@ export const typeDefs = `#graphql
     kbUsageReport(filters: ReportFilterInput!): KBUsageReport!
 
     notifications(filter: NotificationFilterInput, page: PaginationInput): NotificationPage!
+
+    assets(filter: AssetFilterInput, sort: AssetSortInput, page: PaginationInput): AssetPage!
+    asset(id: ID!): Asset
+    assetCategories: [AssetCategory!]!
+    departments: [Department!]!
   }
 
   # ─── Mutations ────────────────────────────────────────────────────────────
@@ -1154,6 +1271,19 @@ export const typeDefs = `#graphql
 
     markNotificationRead(id: ID!): Notification!
     markAllNotificationsRead: Boolean!
+
+    createAsset(input: CreateAssetInput!): AssetMutationPayload!
+    updateAsset(id: ID!, input: UpdateAssetInput!): AssetMutationPayload!
+    deleteAsset(id: ID!): AssetMutationPayload!
+    assignAsset(assetId: ID!, userId: ID, departmentId: ID): AssetMutationPayload!
+    unassignAsset(assetId: ID!): AssetMutationPayload!
+    linkAssetToTicket(assetId: ID!, ticketId: ID!): Asset!
+    unlinkAssetFromTicket(assetId: ID!, ticketId: ID!): Boolean!
+    createAssetCategory(name: String!): AssetCategory!
+    updateAssetCategory(id: ID!, name: String!): AssetCategory!
+    deleteAssetCategory(id: ID!): Boolean!
+    createDepartment(name: String!): Department!
+    updateDepartment(id: ID!, name: String!): Department!
   }
 `;
 
@@ -1168,6 +1298,7 @@ export const resolvers = {
     ...problemResolvers.Query,
     ...reportingResolvers.Query,
     ...notificationResolvers.Query,
+    ...assetResolvers.Query,
   },
   Mutation: {
     ...ticketResolvers.Mutation,
@@ -1176,8 +1307,10 @@ export const resolvers = {
     ...changeResolvers.Mutation,
     ...problemResolvers.Mutation,
     ...notificationResolvers.Mutation,
+    ...assetResolvers.Mutation,
   },
   Notification: notificationResolvers.Notification,
+  AssetMutationPayload: assetResolvers.AssetMutationPayload,
   Ticket: ticketResolvers.Ticket,
   KBArticle: kbResolvers.KBArticle,
 };
