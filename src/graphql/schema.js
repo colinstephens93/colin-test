@@ -1,5 +1,6 @@
 import { ticketResolvers } from './ticketResolvers.js';
 import { kbResolvers } from './kbResolvers.js';
+import { userResolvers } from './userResolvers.js';
 
 export const typeDefs = `#graphql
 
@@ -44,6 +45,30 @@ export const typeDefs = `#graphql
     PRIORITY
   }
 
+  enum UserRole {
+    ADMIN
+    AGENT
+    USER
+    READ_ONLY
+  }
+
+  enum UserStatus {
+    ACTIVE
+    DEACTIVATED
+  }
+
+  enum SsoMode {
+    DISABLED
+    ALONGSIDE_PASSWORD
+    SOLE_METHOD
+  }
+
+  enum UserSortField {
+    EMAIL
+    CREATED_AT
+    ROLE
+  }
+
   # ─── Reference types ──────────────────────────────────────────────────────
 
   type TicketCategory {
@@ -78,6 +103,76 @@ export const typeDefs = `#graphql
     totalCount: Int!
     page: Int!
     pageSize: Int!
+  }
+
+  type User {
+    id: ID!
+    email: String!
+    name: String!
+    role: UserRole!
+    status: UserStatus!
+    timezone: String!
+    lockedAt: String
+    forceResetAt: String
+    failedLoginCount: Int!
+    hasPassword: Boolean!
+    ssoSubject: String
+    createdBy: ID
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  type UserPage {
+    items: [User!]!
+    totalCount: Int!
+    page: Int!
+    pageSize: Int!
+  }
+
+  type SystemConfig {
+    lockoutThreshold: Int!
+    ssoMode: SsoMode!
+    cognitoUserPoolId: String
+    cognitoClientId: String
+    cognitoDomain: String
+    updatedAt: String!
+  }
+
+  input UserFilterInput {
+    search: String
+    role: UserRole
+    status: UserStatus
+  }
+
+  input UserSortInput {
+    field: UserSortField
+    direction: SortDirection
+  }
+
+  input CreateUserInput {
+    name: String!
+    email: String!
+    role: UserRole!
+    password: String
+  }
+
+  input UpdateUserInput {
+    name: String
+    email: String
+    role: UserRole
+  }
+
+  input UpdateMyProfileInput {
+    name: String
+    timezone: String
+  }
+
+  input UpdateSystemConfigInput {
+    lockoutThreshold: Int
+    ssoMode: SsoMode
+    cognitoUserPoolId: String
+    cognitoClientId: String
+    cognitoDomain: String
   }
 
   input PaginationInput {
@@ -520,6 +615,10 @@ export const typeDefs = `#graphql
     closureConfig: ClosureConfig!
     holidays: [Holiday!]!
     slaConfig: SLAPolicyConfig!
+
+    users(filter: UserFilterInput, sort: UserSortInput, page: PaginationInput): UserPage!
+    user(id: ID!): User
+    systemConfig: SystemConfig!
   }
 
   # ─── Mutations ────────────────────────────────────────────────────────────
@@ -575,14 +674,26 @@ export const typeDefs = `#graphql
     linkKbArticleToTicket(ticketId: ID!, articleId: ID!): Boolean!
     unlinkKbArticleFromTicket(ticketId: ID!, articleId: ID!): Boolean!
     setKbFeedbackFlagThreshold(threshold: Int!): Int!
+
+    createUser(input: CreateUserInput!): User!
+    updateUser(id: ID!, input: UpdateUserInput!): User!
+    deactivateUser(id: ID!): User!
+    reactivateUser(id: ID!): User!
+    forcePasswordReset(id: ID!): User!
+    unlockUser(id: ID!): User!
+    updateMyProfile(input: UpdateMyProfileInput!): User!
+    updateSystemConfig(input: UpdateSystemConfigInput!): SystemConfig!
+
+    requestPasswordReset(email: String!): Boolean!
+    resetPassword(token: String!, newPassword: String!): Boolean!
   }
 `;
 
 
 
 export const resolvers = {
-  Query: { ...ticketResolvers.Query, ...kbResolvers.Query },
-  Mutation: { ...ticketResolvers.Mutation, ...kbResolvers.Mutation },
+  Query: { ...ticketResolvers.Query, ...kbResolvers.Query, ...userResolvers.Query },
+  Mutation: { ...ticketResolvers.Mutation, ...kbResolvers.Mutation, ...userResolvers.Mutation },
   Ticket: ticketResolvers.Ticket,
   KBArticle: kbResolvers.KBArticle,
 };

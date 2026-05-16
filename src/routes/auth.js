@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import bcrypt from 'bcryptjs';
 import { sign } from '../services/jwt.js';
 import {
   buildAuthorizationUrl,
@@ -9,6 +8,13 @@ import {
   provisionUser,
 } from '../services/cognito.js';
 import { getReadDb, getWriteDb } from '../db/pool.js';
+import { getEffectiveCognitoConfig } from '../services/user/systemConfigService.js';
+import {
+  assertUserCanAuthenticate,
+  clearFailedLogins,
+  recordFailedLogin,
+  verifyPassword,
+} from '../services/user/passwordService.js';
 
 const router = Router();
 
@@ -31,19 +37,34 @@ router.post('/login', loginRateLimit, async (req, res) => {
   }
 
   const db = getReadDb();
+  const config = getEffectiveCognitoConfig(db);
   const user = db.prepare(
-    'SELECT id, email, role, password_hash FROM users WHERE email = ?'
+    `SELECT id, email, role, password_hash, status, locked_at, force_reset_at
+     FROM users WHERE email = ?`,
   ).get(email.toLowerCase().trim());
 
   if (!user || !user.password_hash) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
 
-  const valid = await bcrypt.compare(password, user.password_hash);
+  const gate = assertUserCanAuthenticate(user, {
+    ssoMode: config.ssoMode,
+    authMethod: 'password',
+  });
+  if (!gate.ok) {
+    if (gate.errorCode === 'PASSWORD_RESET_REQUIRED') {
+      return res.status(403).json({ error: gate.message, code: 'PASSWORD_RESET_REQUIRED' });
+    }
+    return res.status(gate.code).json({ error: gate.message });
+  }
+
+  const valid = await verifyPassword(password, user.password_hash);
   if (!valid) {
+    recordFailedLogin(getWriteDb(), user.id);
     return res.status(401).json({ error: 'Invalid email or password' });
   }
 
+  clearFailedLogins(getWriteDb(), user.id);
   const token = sign({ id: user.id, email: user.email, role: user.role }, 'password');
   return res.status(200).json({ token });
 });
@@ -51,9 +72,14 @@ router.post('/login', loginRateLimit, async (req, res) => {
 // ---------------------------------------------------------------------------
 // GET /auth/cognito/login — initiate Cognito OAuth2 redirect
 // ---------------------------------------------------------------------------
-router.get('/cognito/login', (_req, res) => {
+router.get('/cognito/login', (req, res) => {
   try {
-    const url = buildAuthorizationUrl();
+    const db = getReadDb();
+    const config = getEffectiveCognitoConfig(db);
+    if (config.ssoMode === 'disabled') {
+      return res.status(403).json({ error: 'SSO is disabled' });
+    }
+    const url = buildAuthorizationUrl(config);
     return res.redirect(url);
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -76,8 +102,14 @@ router.get('/cognito/callback', async (req, res) => {
   }
 
   try {
-    const tokens = await exchangeCode(code);
-    const claims = await validateIdToken(tokens.id_token);
+    const db = getReadDb();
+    const config = getEffectiveCognitoConfig(db);
+    if (config.ssoMode === 'disabled') {
+      return res.status(403).json({ error: 'SSO is disabled' });
+    }
+
+    const tokens = await exchangeCode(code, config);
+    const claims = await validateIdToken(tokens.id_token, config);
     const user = provisionUser(claims, getWriteDb());
     const token = sign({ id: user.id, email: user.email, role: user.role }, 'cognito');
 
@@ -86,7 +118,7 @@ router.get('/cognito/callback', async (req, res) => {
     if (process.env.NODE_ENV !== 'production') {
       console.error('[cognito/callback]', err);
     }
-    return res.status(401).json({ error: 'Authentication failed' });
+    return res.status(401).json({ error: err.message ?? 'Authentication failed' });
   }
 });
 

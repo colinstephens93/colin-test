@@ -45,12 +45,12 @@ describe('authMiddleware', () => {
     assert.equal(req.user.role, 'agent');
   });
 
-  it('returns 401 when Authorization header is missing', () => {
-    const { req, res, next, getStatus, getBody, wasNext } = makeReqRes(undefined);
+  it('calls next() with req.user null when Authorization header is missing', () => {
+    const { req, res, next, getStatus, wasNext } = makeReqRes(undefined);
     authMiddleware(req, res, next);
-    assert.equal(wasNext(), false);
-    assert.equal(getStatus(), 401);
-    assert.equal(getBody().errors[0].extensions.code, 'UNAUTHENTICATED');
+    assert.equal(wasNext(), true);
+    assert.equal(getStatus(), null);
+    assert.equal(req.user, null);
   });
 
   it('returns 401 when Authorization header does not start with "Bearer "', () => {

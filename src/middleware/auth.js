@@ -19,6 +19,10 @@ export function authMiddleware(req, res, next) {
   const authHeader = req.headers.authorization ?? '';
 
   if (!authHeader.startsWith('Bearer ')) {
+    if (!authHeader) {
+      req.user = null;
+      return next();
+    }
     return res.status(401).json(UNAUTHENTICATED_RESPONSE);
   }
 

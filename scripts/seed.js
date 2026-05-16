@@ -49,8 +49,8 @@ try {
   if (!existing) {
     const passwordHash = await bcrypt.hash('Admin1234!', 12);
     db.prepare(`
-      INSERT OR IGNORE INTO users (id, email, password_hash, role)
-      VALUES (?, ?, ?, 'admin')
+      INSERT OR IGNORE INTO users (id, email, password_hash, name, role, status)
+      VALUES (?, ?, ?, 'Platform Admin', 'admin', 'active')
     `).run(randomUUID(), adminEmail, passwordHash);
     console.log(`Seeded default admin user: ${adminEmail} / Admin1234!`);
   } else {
