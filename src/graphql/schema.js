@@ -1,6 +1,7 @@
 import { ticketResolvers } from './ticketResolvers.js';
 import { kbResolvers } from './kbResolvers.js';
 import { userResolvers } from './userResolvers.js';
+import { changeResolvers } from './changeResolvers.js';
 
 export const typeDefs = `#graphql
 
@@ -67,6 +68,40 @@ export const typeDefs = `#graphql
     EMAIL
     CREATED_AT
     ROLE
+  }
+
+  enum ChangeType {
+    STANDARD
+    NORMAL
+    EMERGENCY
+  }
+
+  enum ChangeStatus {
+    DRAFT
+    SUBMITTED
+    UNDER_REVIEW
+    APPROVED
+    REJECTED
+    IN_IMPLEMENTATION
+    CLOSED
+  }
+
+  enum ChangeApprovalDecision {
+    APPROVED
+    REJECTED
+  }
+
+  enum AssetLifecycleStatus {
+    ACTIVE
+    IN_MAINTENANCE
+    RETIRED
+    DISPOSED
+  }
+
+  enum ChangeSortField {
+    PLANNED_START
+    TITLE
+    CREATED_AT
   }
 
   # ─── Reference types ──────────────────────────────────────────────────────
@@ -173,6 +208,148 @@ export const typeDefs = `#graphql
     cognitoUserPoolId: String
     cognitoClientId: String
     cognitoDomain: String
+  }
+
+  type ChangeRequestUser {
+    id: ID!
+    email: String!
+    name: String!
+  }
+
+  type LinkedAsset {
+    id: ID!
+    assetNumber: String!
+    name: String!
+    category: String!
+    lifecycleStatus: AssetLifecycleStatus!
+  }
+
+  type ChangeApprovalRecord {
+    id: ID!
+    decision: ChangeApprovalDecision!
+    reason: String
+    approver: ChangeRequestUser!
+    createdAt: String!
+  }
+
+  type ChangeRequest {
+    id: ID!
+    publicNumber: String!
+    title: String!
+    description: String!
+    changeType: ChangeType!
+    reason: String!
+    riskAssessment: String
+    rollbackPlan: String
+    plannedStart: String!
+    plannedEnd: String!
+    status: ChangeStatus!
+    requestor: ChangeRequestUser!
+    templateId: ID
+    outcomeNotes: String
+    submittedAt: String
+    statusChangedAt: String
+    linkedAssets: [LinkedAsset!]!
+    approvals: [ChangeApprovalRecord!]!
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  type ChangeRequestPage {
+    items: [ChangeRequest!]!
+    totalCount: Int!
+    page: Int!
+    pageSize: Int!
+  }
+
+  type ChangeTemplate {
+    id: ID!
+    name: String!
+    title: String!
+    description: String!
+    reason: String!
+    riskAssessment: String
+    rollbackPlan: String
+    isActive: Boolean!
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  type ChangeRequestPrefill {
+    title: String!
+    description: String!
+    reason: String!
+    riskAssessment: String
+    rollbackPlan: String
+    changeType: ChangeType!
+    templateId: ID!
+  }
+
+  type ChangeApproverGroup {
+    changeType: ChangeType!
+    approvalThreshold: Int!
+    approvers: [ChangeRequestUser!]!
+    updatedAt: String!
+  }
+
+  type ChangeApproverConfig {
+    normal: ChangeApproverGroup!
+    emergency: ChangeApproverGroup!
+  }
+
+  input ChangeFilterInput {
+    search: String
+    status: ChangeStatus
+    changeType: ChangeType
+    requestorId: ID
+    plannedStartFrom: String
+    plannedStartTo: String
+  }
+
+  input ChangeSortInput {
+    field: ChangeSortField
+    direction: SortDirection
+  }
+
+  input CreateChangeRequestInput {
+    title: String!
+    description: String!
+    changeType: ChangeType!
+    reason: String!
+    riskAssessment: String
+    rollbackPlan: String
+    plannedStart: String!
+    plannedEnd: String!
+    templateId: ID
+  }
+
+  input UpdateChangeRequestInput {
+    title: String
+    description: String
+    reason: String
+    riskAssessment: String
+    rollbackPlan: String
+    plannedStart: String
+    plannedEnd: String
+  }
+
+  input CreateChangeTemplateInput {
+    name: String!
+    title: String
+    description: String
+    reason: String
+    riskAssessment: String
+    rollbackPlan: String
+  }
+
+  input UpdateChangeTemplateInput {
+    name: String
+    title: String
+    description: String
+    reason: String
+    riskAssessment: String
+    rollbackPlan: String
+    isActive: Boolean
   }
 
   input PaginationInput {
@@ -619,6 +796,12 @@ export const typeDefs = `#graphql
     users(filter: UserFilterInput, sort: UserSortInput, page: PaginationInput): UserPage!
     user(id: ID!): User
     systemConfig: SystemConfig!
+
+    changeRequest(id: ID!): ChangeRequest
+    changeRequests(filter: ChangeFilterInput, sort: ChangeSortInput, page: PaginationInput): ChangeRequestPage!
+    changeTemplates: [ChangeTemplate!]!
+    changeTemplatePrefill(templateId: ID!): ChangeRequestPrefill!
+    changeApproverConfig: ChangeApproverConfig!
   }
 
   # ─── Mutations ────────────────────────────────────────────────────────────
@@ -686,14 +869,39 @@ export const typeDefs = `#graphql
 
     requestPasswordReset(email: String!): Boolean!
     resetPassword(token: String!, newPassword: String!): Boolean!
+
+    createChangeRequest(input: CreateChangeRequestInput!): ChangeRequest!
+    updateChangeRequest(id: ID!, input: UpdateChangeRequestInput!): ChangeRequest!
+    submitChangeRequest(id: ID!): ChangeRequest!
+    approveChangeRequest(id: ID!): ChangeRequest!
+    rejectChangeRequest(id: ID!, reason: String!): ChangeRequest!
+    beginImplementation(id: ID!): ChangeRequest!
+    closeChangeRequest(id: ID!, outcomeNotes: String!): ChangeRequest!
+    linkAssetToChangeRecord(changeId: ID!, assetId: ID!): ChangeRequest!
+    unlinkAssetFromChangeRecord(changeId: ID!, assetId: ID!): ChangeRequest!
+
+    createChangeTemplate(input: CreateChangeTemplateInput!): ChangeTemplate!
+    updateChangeTemplate(id: ID!, input: UpdateChangeTemplateInput!): ChangeTemplate!
+    setNormalChangeApprovers(userIds: [ID!]!, approvalThreshold: Int!): ChangeApproverGroup!
+    setEmergencyChangeApprovers(userIds: [ID!]!): ChangeApproverGroup!
   }
 `;
 
 
 
 export const resolvers = {
-  Query: { ...ticketResolvers.Query, ...kbResolvers.Query, ...userResolvers.Query },
-  Mutation: { ...ticketResolvers.Mutation, ...kbResolvers.Mutation, ...userResolvers.Mutation },
+  Query: {
+    ...ticketResolvers.Query,
+    ...kbResolvers.Query,
+    ...userResolvers.Query,
+    ...changeResolvers.Query,
+  },
+  Mutation: {
+    ...ticketResolvers.Mutation,
+    ...kbResolvers.Mutation,
+    ...userResolvers.Mutation,
+    ...changeResolvers.Mutation,
+  },
   Ticket: ticketResolvers.Ticket,
   KBArticle: kbResolvers.KBArticle,
 };

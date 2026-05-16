@@ -19,6 +19,10 @@ export const Events = {
   KB_ARTICLE_TICKET_LINK_STALE: 'kb.article_ticket_link_stale',
   KB_ARTICLE_REJECTED_FOR_AUTHOR: 'kb.article_rejected_for_author',
   KB_ARTICLE_REVIEW_DUE: 'kb.article_review_due',
+
+  CHANGE_SUBMITTED_FOR_REVIEW: 'change.submitted_for_review',
+  CHANGE_APPROVED: 'change.approved',
+  CHANGE_REJECTED: 'change.rejected',
 };
 
 const isDev = process.env.NODE_ENV !== 'production';
