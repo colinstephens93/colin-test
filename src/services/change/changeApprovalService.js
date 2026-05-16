@@ -139,6 +139,7 @@ export function notifyApproversOnSubmit(db, change) {
   dispatch(Events.CHANGE_SUBMITTED_FOR_REVIEW, {
     changeId: change.id,
     publicNumber: change.public_number,
+    title: change.title,
     requestorId: change.requestor_id,
     changeType: change.change_type,
     approverIds,

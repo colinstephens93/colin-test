@@ -10,6 +10,8 @@ import authRouter from './routes/auth.js';
 import { authMiddleware } from './middleware/auth.js';
 import { start as startAutoClose } from './services/autoCloseScheduler.js';
 import { start as startKbScheduler } from './services/kbScheduler.js';
+import { start as startEscalation } from './services/escalationScheduler.js';
+import { start as startDigest } from './services/notification/digestScheduler.js';
 
 const isDev = process.env.NODE_ENV !== 'production';
 const PORT = process.env.PORT ?? 4000;
@@ -80,6 +82,8 @@ app.use(
 
 const autoClose = startAutoClose();
 const kbScheduler = startKbScheduler();
+const escalationScheduler = startEscalation();
+const digestScheduler = startDigest();
 
 const server = app.listen(PORT, () => {
   if (isDev) {
@@ -104,6 +108,8 @@ function shutdown(signal) {
   server.close(() => {
     autoClose.stop();
     kbScheduler.stop();
+    escalationScheduler.stop();
+    digestScheduler.stop();
     closeAll();
     process.exit(0);
   });

@@ -359,7 +359,7 @@ export function linkTicketToProblem(db, actor, problemId, ticketId) {
 
   dispatch(Events.PROBLEM_LINKED_TO_TICKET, {
     problemId,
-    publicNumber: problem.public_number,
+    problemNumber: problem.public_number,
     ticketId,
     ticketPublicNumber: ticket.public_number,
     submitterId: ticket.submitter_ref,

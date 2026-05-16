@@ -9,14 +9,27 @@ function buildDb() {
     CREATE TABLE ticket_status (id TEXT PRIMARY KEY, code TEXT NOT NULL);
     INSERT INTO ticket_status VALUES ('s1','OPEN'), ('s2','CLOSED'), ('s3','IN_PROGRESS');
 
+    CREATE TABLE users (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
+      role TEXT NOT NULL DEFAULT 'user',
+      status TEXT NOT NULL DEFAULT 'active'
+    );
+    INSERT INTO users VALUES ('u1', 'u1@test.com', 'User One', 'user', 'active');
+    INSERT INTO users VALUES ('a1', 'a1@test.com', 'Agent One', 'agent', 'active');
+
     CREATE TABLE ticket (
       id TEXT PRIMARY KEY,
       status_id TEXT NOT NULL,
       title TEXT,
+      public_number TEXT,
+      submitter_ref TEXT,
+      assigned_to TEXT,
       FOREIGN KEY (status_id) REFERENCES ticket_status(id)
     );
-    INSERT INTO ticket VALUES ('t1', 's1', 'Open ticket');
-    INSERT INTO ticket VALUES ('t2', 's2', 'Closed ticket');
+    INSERT INTO ticket VALUES ('t1', 's1', 'Open ticket', 'TKT-1', 'u1', 'a1');
+    INSERT INTO ticket VALUES ('t2', 's2', 'Closed ticket', 'TKT-2', 'u1', NULL);
 
     CREATE TABLE ticket_comment (
       id TEXT PRIMARY KEY,

@@ -4,6 +4,7 @@ import { userResolvers } from './userResolvers.js';
 import { changeResolvers } from './changeResolvers.js';
 import { problemResolvers } from './problemResolvers.js';
 import { reportingResolvers } from './reportingResolvers.js';
+import { notificationResolvers } from './notificationResolvers.js';
 
 export const typeDefs = `#graphql
 
@@ -864,6 +865,33 @@ export const typeDefs = `#graphql
     lowPerformingArticles: [KBLowPerformingArticle!]!
   }
 
+  # ─── Notifications (WO #15) ───────────────────────────────────────────────
+
+  input NotificationFilterInput {
+    read: Boolean
+    eventType: String
+    search: String
+  }
+
+  type Notification {
+    id: ID!
+    userId: ID!
+    eventType: String!
+    summary: String!
+    entityId: ID
+    entityType: String
+    recordLink: String
+    isRead: Boolean!
+    createdAt: String!
+  }
+
+  type NotificationPage {
+    items: [Notification!]!
+    totalCount: Int!
+    page: Int!
+    pageSize: Int!
+  }
+
   type VirtualAgentResponse {
     answer: String!
     sourceArticles: [KBArticle!]!
@@ -1026,6 +1054,8 @@ export const typeDefs = `#graphql
     agentPerformanceReport(filters: ReportFilterInput!): AgentPerformanceReport!
     qualityReport(filters: ReportFilterInput!): QualityReport!
     kbUsageReport(filters: ReportFilterInput!): KBUsageReport!
+
+    notifications(filter: NotificationFilterInput, page: PaginationInput): NotificationPage!
   }
 
   # ─── Mutations ────────────────────────────────────────────────────────────
@@ -1121,6 +1151,9 @@ export const typeDefs = `#graphql
     assignProblemOwner(id: ID!, agentId: ID!): ProblemRecord!
     linkTicketToProblem(problemId: ID!, ticketId: ID!): ProblemRecord!
     unlinkTicketFromProblem(problemId: ID!, ticketId: ID!): ProblemRecord!
+
+    markNotificationRead(id: ID!): Notification!
+    markAllNotificationsRead: Boolean!
   }
 `;
 
@@ -1134,6 +1167,7 @@ export const resolvers = {
     ...changeResolvers.Query,
     ...problemResolvers.Query,
     ...reportingResolvers.Query,
+    ...notificationResolvers.Query,
   },
   Mutation: {
     ...ticketResolvers.Mutation,
@@ -1141,7 +1175,9 @@ export const resolvers = {
     ...userResolvers.Mutation,
     ...changeResolvers.Mutation,
     ...problemResolvers.Mutation,
+    ...notificationResolvers.Mutation,
   },
+  Notification: notificationResolvers.Notification,
   Ticket: ticketResolvers.Ticket,
   KBArticle: kbResolvers.KBArticle,
 };

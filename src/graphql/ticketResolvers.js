@@ -622,6 +622,14 @@ const Mutation = {
       newValues: { status },
     });
 
+    dispatch(Events.TICKET_STATUS_CHANGED, {
+      ticketId: id,
+      publicNumber: ticket.public_number,
+      submitterId: ticket.submitter_ref,
+      newStatus: status,
+      title: ticket.title,
+    });
+
     return mapTicket(getTicketOrThrow(db, id));
   },
 
@@ -669,6 +677,15 @@ const Mutation = {
       actorId: user.id,
       previousValues: priorSLAState,
       newValues: { priority, slaResponseDueAt: responseDue, slaResolutionDueAt: resolutionDue },
+    });
+
+    dispatch(Events.TICKET_PRIORITY_CHANGED, {
+      ticketId: id,
+      publicNumber: ticket.public_number,
+      submitterId: ticket.submitter_ref,
+      previousPriority: ticket.priority_code,
+      newPriority: priority,
+      title: ticket.title,
     });
 
     return mapTicket(getTicketOrThrow(db, id));

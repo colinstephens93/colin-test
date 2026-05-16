@@ -18,7 +18,8 @@ export function addComment(db, { ticketId, authorId, body, isInternal = false, a
   }
 
   const ticket = db.prepare(
-    `SELECT t.id, ts.code AS status_code FROM ticket t
+    `SELECT t.id, t.submitter_ref, t.assigned_to, t.public_number, ts.code AS status_code
+     FROM ticket t
      JOIN ticket_status ts ON ts.id = t.status_id WHERE t.id = ?`
   ).get(ticketId);
   if (!ticket) throw new ValidationError(`Ticket ${ticketId} not found`);
@@ -33,7 +34,27 @@ export function addComment(db, { ticketId, authorId, body, isInternal = false, a
   ).run(id, ticketId, body.trim(), isInternal ? 1 : 0, authorId);
 
   if (!isInternal) {
-    dispatch(Events.TICKET_COMMENT_ADDED, { ticketId, authorId, commentId: id });
+    const preview = body.trim().length > 120 ? `${body.trim().slice(0, 117)}...` : body.trim();
+    if (authorRole === 'user') {
+      const author = db.prepare('SELECT name, email FROM users WHERE id = ?').get(authorId);
+      dispatch(Events.TICKET_SUBMITTER_REPLIED, {
+        ticketId,
+        publicNumber: ticket.public_number,
+        assignedTo: ticket.assigned_to,
+        submitterId: ticket.submitter_ref,
+        submitterName: author?.name || author?.email || 'Submitter',
+        preview,
+      });
+    } else {
+      dispatch(Events.TICKET_COMMENT_ADDED, {
+        ticketId,
+        publicNumber: ticket.public_number,
+        submitterId: ticket.submitter_ref,
+        authorId,
+        commentId: id,
+        preview,
+      });
+    }
   }
 
   return db.prepare('SELECT * FROM ticket_comment WHERE id = ?').get(id);
