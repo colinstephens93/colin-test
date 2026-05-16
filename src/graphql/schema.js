@@ -2,6 +2,7 @@ import { ticketResolvers } from './ticketResolvers.js';
 import { kbResolvers } from './kbResolvers.js';
 import { userResolvers } from './userResolvers.js';
 import { changeResolvers } from './changeResolvers.js';
+import { problemResolvers } from './problemResolvers.js';
 
 export const typeDefs = `#graphql
 
@@ -102,6 +103,14 @@ export const typeDefs = `#graphql
     PLANNED_START
     TITLE
     CREATED_AT
+  }
+
+  enum ProblemStatus {
+    OPEN
+    UNDER_INVESTIGATION
+    KNOWN_ERROR
+    RESOLVED
+    CLOSED
   }
 
   # ─── Reference types ──────────────────────────────────────────────────────
@@ -651,6 +660,75 @@ export const typeDefs = `#graphql
     linkedAt: String!
   }
 
+  type ProblemUserRef {
+    id: ID!
+    email: String!
+    name: String!
+  }
+
+  type ProblemTicketLink {
+    id: ID!
+    publicNumber: String!
+    number: String!
+    title: String!
+    status: String!
+  }
+
+  type TicketProblemLink {
+    id: ID!
+    publicNumber: String!
+    number: String!
+    title: String!
+    status: ProblemStatus!
+    workaround: String
+  }
+
+  type ProblemRecord {
+    id: ID!
+    publicNumber: String!
+    title: String!
+    description: String!
+    status: ProblemStatus!
+    category: TicketCategory!
+    creator: ProblemUserRef!
+    owner: ProblemUserRef
+    rootCause: String
+    workaround: String
+    resolutionDescription: String
+    statusChangedAt: String
+    linkedTickets: [ProblemTicketLink!]!
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  type ProblemRecordPage {
+    items: [ProblemRecord!]!
+    totalCount: Int!
+    page: Int!
+    pageSize: Int!
+  }
+
+  input ProblemFilterInput {
+    status: ProblemStatus
+    categoryId: ID
+    ownerId: ID
+    createdFrom: String
+    createdTo: String
+  }
+
+  input CreateProblemRecordInput {
+    title: String!
+    description: String!
+    categoryId: ID!
+  }
+
+  input UpdateProblemRecordInput {
+    title: String
+    description: String
+    workaround: String
+    rootCause: String
+  }
+
   type VirtualAgentResponse {
     answer: String!
     sourceArticles: [KBArticle!]!
@@ -709,6 +787,7 @@ export const typeDefs = `#graphql
     attachments: [TicketAttachment!]!
     comments: [TicketComment!]!
     linkedKbArticles: [KBTicketKbLink!]!
+    linkedProblems: [TicketProblemLink!]!
   }
 
   type TicketEdge {
@@ -802,6 +881,9 @@ export const typeDefs = `#graphql
     changeTemplates: [ChangeTemplate!]!
     changeTemplatePrefill(templateId: ID!): ChangeRequestPrefill!
     changeApproverConfig: ChangeApproverConfig!
+
+    problemRecord(id: ID!): ProblemRecord
+    problemRecords(filter: ProblemFilterInput, search: String, page: PaginationInput): ProblemRecordPage!
   }
 
   # ─── Mutations ────────────────────────────────────────────────────────────
@@ -884,6 +966,19 @@ export const typeDefs = `#graphql
     updateChangeTemplate(id: ID!, input: UpdateChangeTemplateInput!): ChangeTemplate!
     setNormalChangeApprovers(userIds: [ID!]!, approvalThreshold: Int!): ChangeApproverGroup!
     setEmergencyChangeApprovers(userIds: [ID!]!): ChangeApproverGroup!
+
+    createProblemRecord(input: CreateProblemRecordInput!): ProblemRecord!
+    updateProblemRecord(id: ID!, input: UpdateProblemRecordInput!): ProblemRecord!
+    transitionProblemStatus(
+      id: ID!
+      status: ProblemStatus!
+      rootCause: String
+      resolutionDescription: String
+    ): ProblemRecord!
+    reopenProblem(id: ID!): ProblemRecord!
+    assignProblemOwner(id: ID!, agentId: ID!): ProblemRecord!
+    linkTicketToProblem(problemId: ID!, ticketId: ID!): ProblemRecord!
+    unlinkTicketFromProblem(problemId: ID!, ticketId: ID!): ProblemRecord!
   }
 `;
 
@@ -895,12 +990,14 @@ export const resolvers = {
     ...kbResolvers.Query,
     ...userResolvers.Query,
     ...changeResolvers.Query,
+    ...problemResolvers.Query,
   },
   Mutation: {
     ...ticketResolvers.Mutation,
     ...kbResolvers.Mutation,
     ...userResolvers.Mutation,
     ...changeResolvers.Mutation,
+    ...problemResolvers.Mutation,
   },
   Ticket: ticketResolvers.Ticket,
   KBArticle: kbResolvers.KBArticle,

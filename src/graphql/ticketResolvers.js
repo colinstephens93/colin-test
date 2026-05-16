@@ -56,6 +56,7 @@ import { persistTicketEmbeddingNonFatal } from '../services/ai/ticketEmbedding.j
 import { suggestTicketCategoryFromText } from '../services/ai/ticketClassificationService.js';
 import { summarizeTicketThread } from '../services/ai/summarizationService.js';
 import { mapTicketKbLinksForGraphql } from './kbResolvers.js';
+import { mapTicketProblemLinksForGraphql } from '../services/problem/problemRecordService.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -1297,6 +1298,11 @@ const Ticket = {
   linkedKbArticles(parent) {
     const db = getReadDb();
     return mapTicketKbLinksForGraphql(db, parent.id);
+  },
+
+  linkedProblems(parent) {
+    const db = getReadDb();
+    return mapTicketProblemLinksForGraphql(db, parent.id);
   },
 };
 

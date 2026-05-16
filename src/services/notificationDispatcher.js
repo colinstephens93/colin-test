@@ -23,6 +23,10 @@ export const Events = {
   CHANGE_SUBMITTED_FOR_REVIEW: 'change.submitted_for_review',
   CHANGE_APPROVED: 'change.approved',
   CHANGE_REJECTED: 'change.rejected',
+
+  PROBLEM_LINKED_TO_TICKET: 'problem.linked_to_ticket',
+  PROBLEM_RESOLVED: 'problem.resolved',
+  PROBLEM_ASSIGNED: 'problem.assigned',
 };
 
 const isDev = process.env.NODE_ENV !== 'production';
