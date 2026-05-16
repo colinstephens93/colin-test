@@ -3,6 +3,7 @@ import { kbResolvers } from './kbResolvers.js';
 import { userResolvers } from './userResolvers.js';
 import { changeResolvers } from './changeResolvers.js';
 import { problemResolvers } from './problemResolvers.js';
+import { reportingResolvers } from './reportingResolvers.js';
 
 export const typeDefs = `#graphql
 
@@ -729,6 +730,140 @@ export const typeDefs = `#graphql
     rootCause: String
   }
 
+  # ─── Reporting & analytics (WO #25) ───────────────────────────────────────
+
+  enum ReportPeriod {
+    TODAY
+    LAST_7_DAYS
+    LAST_30_DAYS
+    LAST_90_DAYS
+    CUSTOM
+  }
+
+  input ReportFilterInput {
+    dateRangePreset: ReportPeriod
+    startDate: String
+    endDate: String
+    priority: TicketPriorityEnum
+    categoryId: ID
+    agentId: ID
+  }
+
+  type DashboardMetrics {
+    openTicketCount: Int!
+    backlogSize: Int!
+    ticketsCreatedInPeriod: Int!
+    ticketsClosedInPeriod: Int!
+    avgFirstResponseTime: Float
+    avgMttr: Float
+    slaComplianceRate: Float!
+    unassignedTicketCount: Int!
+  }
+
+  type TicketVolumeTrendPoint {
+    bucket: String!
+    created: Int!
+    closed: Int!
+  }
+
+  type TicketVolumeReport {
+    totalSubmitted: Int!
+    totalClosed: Int!
+    backlogSize: Int!
+    trend: [TicketVolumeTrendPoint!]!
+  }
+
+  type SLAPriorityBreakdown {
+    priority: TicketPriorityEnum!
+    complianceRate: Float!
+    breachCount: Int!
+  }
+
+  type SLABreachedTicket {
+    id: ID!
+    title: String!
+    priority: TicketPriorityEnum!
+    breachedAt: String!
+  }
+
+  type SLAPerformanceReport {
+    complianceRate: Float!
+    breachCount: Int!
+    atRiskCount: Int!
+    avgFirstResponseTime: Float
+    avgResolutionTime: Float
+    byPriority: [SLAPriorityBreakdown!]!
+    breachedTickets: [SLABreachedTicket!]!
+  }
+
+  type AgentPerformanceRow {
+    agentId: ID!
+    agentName: String!
+    ticketsResolved: Int!
+    avgHandleTime: Float
+    avgMttr: Float
+    avgCsatScore: Float
+    openTicketCount: Int!
+  }
+
+  type AgentPerformanceReport {
+    agents: [AgentPerformanceRow!]!
+  }
+
+  type CSATTrendPoint {
+    bucket: String!
+    avgScore: Float
+  }
+
+  type QualityCategoryBreakdown {
+    category: String!
+    fcrRate: Float!
+    reopenRate: Float!
+    escalationRate: Float!
+  }
+
+  type CSATResponseRow {
+    ticketId: ID!
+    rating: Int!
+    comment: String
+    submittedAt: String!
+  }
+
+  type QualityReport {
+    fcrRate: Float!
+    reopenRate: Float!
+    escalationRate: Float!
+    overallCsatScore: Float
+    csatTrend: [CSATTrendPoint!]!
+    categoryBreakdown: [QualityCategoryBreakdown!]!
+    csatResponses: [CSATResponseRow!]!
+  }
+
+  type KBTopArticle {
+    articleId: ID!
+    title: String!
+    viewCount: Int!
+  }
+
+  type KBFeedbackTrendPoint {
+    bucket: String!
+    avgRating: Float
+  }
+
+  type KBLowPerformingArticle {
+    articleId: ID!
+    title: String!
+    viewCount: Int!
+    avgRating: Float
+  }
+
+  type KBUsageReport {
+    topViewedArticles: [KBTopArticle!]!
+    deflectionCount: Int!
+    feedbackTrend: [KBFeedbackTrendPoint!]!
+    lowPerformingArticles: [KBLowPerformingArticle!]!
+  }
+
   type VirtualAgentResponse {
     answer: String!
     sourceArticles: [KBArticle!]!
@@ -884,6 +1019,13 @@ export const typeDefs = `#graphql
 
     problemRecord(id: ID!): ProblemRecord
     problemRecords(filter: ProblemFilterInput, search: String, page: PaginationInput): ProblemRecordPage!
+
+    dashboard(period: ReportPeriod!): DashboardMetrics!
+    ticketVolumeReport(filters: ReportFilterInput!): TicketVolumeReport!
+    slaPerformanceReport(filters: ReportFilterInput!): SLAPerformanceReport!
+    agentPerformanceReport(filters: ReportFilterInput!): AgentPerformanceReport!
+    qualityReport(filters: ReportFilterInput!): QualityReport!
+    kbUsageReport(filters: ReportFilterInput!): KBUsageReport!
   }
 
   # ─── Mutations ────────────────────────────────────────────────────────────
@@ -991,6 +1133,7 @@ export const resolvers = {
     ...userResolvers.Query,
     ...changeResolvers.Query,
     ...problemResolvers.Query,
+    ...reportingResolvers.Query,
   },
   Mutation: {
     ...ticketResolvers.Mutation,
