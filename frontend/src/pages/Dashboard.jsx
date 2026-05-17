@@ -92,6 +92,13 @@ function Dashboard() {
             onClick={() => navigate('/desk/routing')}
           />
         )}
+        {role === 'admin' && (
+          <NavCard
+            label="Conversation flows"
+            description="Guided virtual agent intent flows"
+            onClick={() => navigate('/desk/conversation-flows')}
+          />
+        )}
       </Stack>
 
       <Divider sx={{ mb: 3 }} />
@@ -167,6 +174,13 @@ function Dashboard() {
             label="KB Usage"
             description="Article views and deflections (admin)"
             onClick={() => navigate('/reporting/kb-usage')}
+          />
+        )}
+        {role === 'admin' && (
+          <NavCard
+            label="Virtual agent"
+            description="Session volume and self-resolution (admin)"
+            onClick={() => navigate('/reporting/virtual-agent')}
           />
         )}
       </Stack>

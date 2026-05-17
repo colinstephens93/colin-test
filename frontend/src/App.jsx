@@ -22,6 +22,8 @@ import ClosedTicketsArchivePage from './pages/desk/ClosedTicketsArchivePage.jsx'
 import ClosureConfigPage from './pages/desk/ClosureConfigPage.jsx';
 import SLAConfigPage from './pages/desk/SLAConfigPage.jsx';
 import RoutingRuleConfigPage from './pages/desk/RoutingRuleConfigPage.jsx';
+import ConversationFlowConfigPage from './pages/desk/ConversationFlowConfigPage.jsx';
+import VirtualAgentReportingPage from './pages/reporting/VirtualAgentReportingPage.jsx';
 import CSATSurveyPage from './pages/survey/CSATSurveyPage.jsx';
 
 function App() {
@@ -113,6 +115,14 @@ function App() {
             }
           />
           <Route
+            path="/reporting/virtual-agent"
+            element={
+              <ErrorBoundary>
+                <VirtualAgentReportingPage />
+              </ErrorBoundary>
+            }
+          />
+          <Route
             path="/reporting/:reportType"
             element={
               <ErrorBoundary>
@@ -183,6 +193,14 @@ function App() {
             element={
               <ErrorBoundary>
                 <RoutingRuleConfigPage />
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/desk/conversation-flows"
+            element={
+              <ErrorBoundary>
+                <ConversationFlowConfigPage />
               </ErrorBoundary>
             }
           />

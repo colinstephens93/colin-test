@@ -3,7 +3,10 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import VirtualAgentView from './VirtualAgentView.jsx';
 import { renderWithProviders } from '../test/renderWithProviders.jsx';
-import { VIRTUAL_AGENT } from '../graphql/ai.js';
+import {
+  START_VIRTUAL_AGENT_SESSION,
+  VIRTUAL_AGENT_MESSAGE,
+} from '../graphql/virtualAgent.js';
 
 const USER_AUTH = {
   isAuthenticated: true,
@@ -11,33 +14,55 @@ const USER_AUTH = {
   user: { role: 'user', email: 'u@test.com', sub: 'u1', auth_method: 'password' },
 };
 
+const SESSION_ID = 'sess-1';
+
+function sessionMocks(messageText, messageResult) {
+  return [
+    {
+      request: { query: START_VIRTUAL_AGENT_SESSION },
+      result: {
+        data: {
+          startVirtualAgentSession: {
+            id: SESSION_ID,
+            transcript: [
+              {
+                role: 'system',
+                text: 'You are chatting with an automated virtual agent (not a human).',
+              },
+            ],
+          },
+        },
+      },
+    },
+    {
+      request: {
+        query: VIRTUAL_AGENT_MESSAGE,
+        variables: { sessionId: SESSION_ID, text: messageText },
+      },
+      result: { data: { virtualAgentMessage: messageResult } },
+    },
+  ];
+}
+
 describe('VirtualAgentView', () => {
   it('shows assistant answer with source links', async () => {
     const user = userEvent.setup();
-    const mocks = [
-      {
-        request: {
-          query: VIRTUAL_AGENT,
-          variables: { query: 'reset vpn' },
-        },
-        result: {
-          data: {
-            virtualAgent: {
-              answer: 'Reset the VPN from Settings.',
-              sourceArticles: [
-                { id: 'kb-1', number: 'KB-0001', title: 'VPN reset', status: 'Published' },
-              ],
-            },
-          },
-        },
-        delay: 0,
-      },
-    ];
+    const mocks = sessionMocks('reset vpn', {
+      answer: 'Reset the VPN from Settings.',
+      flowComplete: false,
+      activeFlow: null,
+      sourceArticles: [{ id: 'kb-1', number: 'KB-0001', title: 'VPN reset' }],
+      session: { id: SESSION_ID, outcome: null },
+    });
 
     renderWithProviders(<VirtualAgentView />, {
       preloadedState: { auth: USER_AUTH },
       mocks,
       initialEntries: ['/kb/assistant'],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/automated virtual agent/i)).toBeInTheDocument();
     });
 
     await user.type(screen.getByLabelText(/your question/i), 'reset vpn');
@@ -50,33 +75,29 @@ describe('VirtualAgentView', () => {
       'href',
       '/kb/kb-1',
     );
-    expect(screen.queryByRole('button', { name: /escalate to ticket/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /create a ticket for me/i }),
+    ).not.toBeInTheDocument();
   });
 
-  it('shows escalate when no source articles', async () => {
+  it('offers ticket creation when no source articles', async () => {
     const user = userEvent.setup();
-    const mocks = [
-      {
-        request: {
-          query: VIRTUAL_AGENT,
-          variables: { query: 'obscure payroll' },
-        },
-        result: {
-          data: {
-            virtualAgent: {
-              answer: 'I could not find a matching article.',
-              sourceArticles: [],
-            },
-          },
-        },
-        delay: 0,
-      },
-    ];
+    const mocks = sessionMocks('obscure payroll', {
+      answer: 'I could not find a matching article.',
+      flowComplete: false,
+      activeFlow: null,
+      sourceArticles: [],
+      session: { id: SESSION_ID, outcome: null },
+    });
 
     renderWithProviders(<VirtualAgentView />, {
       preloadedState: { auth: USER_AUTH },
       mocks,
       initialEntries: ['/kb/assistant'],
+    });
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/your question/i)).not.toBeDisabled();
     });
 
     await user.type(screen.getByLabelText(/your question/i), 'obscure payroll');
@@ -85,6 +106,6 @@ describe('VirtualAgentView', () => {
     await waitFor(() => {
       expect(screen.getByText(/could not find/i)).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /escalate to ticket/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /create a ticket for me/i })).toBeInTheDocument();
   });
 });

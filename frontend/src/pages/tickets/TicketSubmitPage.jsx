@@ -47,6 +47,7 @@ export default function TicketSubmitPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [confirmation, setConfirmation] = useState(null);
+  const [virtualAgentSessionId, setVirtualAgentSessionId] = useState(null);
 
   const { data: catData } = useQuery(TICKET_CATEGORIES);
   const categories = catData?.ticketCategories?.filter((c) => c.isActive) ?? [];
@@ -56,6 +57,7 @@ export default function TicketSubmitPage() {
     if (!s) return;
     if (s.prefillTitle) setTitle(String(s.prefillTitle));
     if (s.prefillDescription) setDescription(String(s.prefillDescription));
+    if (s.virtualAgentSessionId) setVirtualAgentSessionId(String(s.virtualAgentSessionId));
   }, [location.state]);
 
   const [createTicket, { loading }] = useMutation(CREATE_TICKET, {
@@ -123,6 +125,7 @@ export default function TicketSubmitPage() {
           priority: 'MEDIUM',
           categoryId: categoryId || undefined,
           attachments,
+          virtualAgentSessionId: virtualAgentSessionId || undefined,
         },
       },
     });
