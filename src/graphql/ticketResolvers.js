@@ -55,6 +55,7 @@ import { getSharedLLMClient } from '../services/ai/llmSingleton.js';
 import { persistTicketEmbeddingNonFatal } from '../services/ai/ticketEmbedding.js';
 import { suggestTicketCategoryFromText } from '../services/ai/ticketClassificationService.js';
 import { runPostCreateClassificationAndRouting } from '../services/ai/ticketIntakeService.js';
+import { linkVirtualAgentSessionOnTicketCreate } from '../services/virtualAgent/virtualAgentSessionService.js';
 import { summarizeTicketThread } from '../services/ai/summarizationService.js';
 import { mapTicketKbLinksForGraphql } from './kbResolvers.js';
 import { mapTicketProblemLinksForGraphql } from '../services/problem/problemRecordService.js';
@@ -504,7 +505,14 @@ const Query = {
 const Mutation = {
   async createTicket(_parent, { input }, { user }) {
     requireAuth(user);
-    const { title, description = '', priority = 'MEDIUM', categoryId = null, attachments = [] } = input;
+    const {
+      title,
+      description = '',
+      priority = 'MEDIUM',
+      categoryId = null,
+      attachments = [],
+      virtualAgentSessionId = null,
+    } = input;
 
     if (!title || !title.trim()) throw new ValidationError('Title is required');
     if (categoryId) {
@@ -575,6 +583,10 @@ const Mutation = {
         title: title.trim(),
         description: description ?? '',
       });
+    }
+
+    if (virtualAgentSessionId) {
+      linkVirtualAgentSessionOnTicketCreate(db, virtualAgentSessionId, id, user.id);
     }
 
     return mapTicket(getTicketOrThrow(db, id));

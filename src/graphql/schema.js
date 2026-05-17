@@ -7,6 +7,7 @@ import { reportingResolvers } from './reportingResolvers.js';
 import { notificationResolvers } from './notificationResolvers.js';
 import { assetResolvers } from './assetResolvers.js';
 import { routingResolvers } from './routingResolvers.js';
+import { virtualAgentResolvers } from './virtualAgentResolvers.js';
 
 export const typeDefs = `#graphql
 
@@ -1040,6 +1041,102 @@ export const typeDefs = `#graphql
     sourceArticles: [KBArticle!]!
   }
 
+  type ConversationFlowStep {
+    prompt: String!
+    response: String!
+  }
+
+  type ConversationFlow {
+    id: ID!
+    name: String!
+    description: String!
+    intentKeywords: [String!]!
+    steps: [ConversationFlowStep!]!
+    isEnabled: Boolean!
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  input ConversationFlowStepInput {
+    prompt: String!
+    response: String!
+  }
+
+  input CreateConversationFlowInput {
+    name: String!
+    description: String
+    intentKeywords: [String!]!
+    steps: [ConversationFlowStepInput!]!
+  }
+
+  input UpdateConversationFlowInput {
+    name: String
+    description: String
+    intentKeywords: [String!]
+    steps: [ConversationFlowStepInput!]
+  }
+
+  enum VirtualAgentSessionOutcome {
+    RESOLVED
+    ESCALATED
+    ABANDONED
+  }
+
+  type VirtualAgentTranscriptEntry {
+    role: String!
+    text: String!
+    at: String
+    source: String
+    flowId: ID
+    stepIndex: Int
+    sourceArticleIds: [ID!]
+  }
+
+  type VirtualAgentSession {
+    id: ID!
+    userId: ID!
+    outcome: VirtualAgentSessionOutcome
+    ticketId: ID
+    flow: ConversationFlow
+    flowStepIndex: Int
+    transcript: [VirtualAgentTranscriptEntry!]!
+    deflectionEventId: ID
+    startedAt: String!
+    endedAt: String
+  }
+
+  type VirtualAgentMessagePayload {
+    session: VirtualAgentSession!
+    answer: String!
+    sourceArticles: [KBArticle!]!
+    activeFlow: ConversationFlow
+    flowComplete: Boolean!
+  }
+
+  type VirtualAgentEscalationDraft {
+    title: String!
+    description: String!
+  }
+
+  type VirtualAgentEscalationPayload {
+    session: VirtualAgentSession!
+    suggestedTicket: VirtualAgentEscalationDraft!
+  }
+
+  type VirtualAgentSessionReport {
+    period: ReportPeriod!
+    totalSessions: Int!
+    resolvedCount: Int!
+    escalatedCount: Int!
+    abandonedCount: Int!
+    selfResolutionRate: Float!
+  }
+
+  input VirtualAgentSessionFilterInput {
+    outcome: VirtualAgentSessionOutcome
+    userId: ID
+  }
+
   type KBArticle {
     id: ID!
     number: String!
@@ -1119,6 +1216,8 @@ export const typeDefs = `#graphql
     priority: TicketPriorityEnum
     categoryId: ID
     attachments: [AttachmentInput!]
+    """When set, links ticket to a prior escalated virtual agent session (WO #42)."""
+    virtualAgentSessionId: ID
   }
 
   input TicketFilterInput {
@@ -1179,6 +1278,13 @@ export const typeDefs = `#graphql
     sourceArticles empty when no relevant published content or AI unavailable.
     """
     virtualAgent(query: String!): VirtualAgentResponse!
+    """Admin: virtual agent session metrics (WO #42)."""
+    virtualAgentSessions(
+      period: ReportPeriod!
+      startDate: String
+      endDate: String
+      filter: VirtualAgentSessionFilterInput
+    ): VirtualAgentSessionReport!
 
     closureConfig: ClosureConfig!
     holidays: [Holiday!]!
@@ -1213,6 +1319,10 @@ export const typeDefs = `#graphql
 
     """Admin: category → agent/team routing rules (WO #40)."""
     routingRules: [RoutingRule!]!
+
+    """Admin: scripted virtual agent flows (WO #42)."""
+    conversationFlows: [ConversationFlow!]!
+    virtualAgentSession(id: ID!): VirtualAgentSession
   }
 
   # ─── Mutations ────────────────────────────────────────────────────────────
@@ -1330,6 +1440,18 @@ export const typeDefs = `#graphql
     deleteRoutingRule(id: ID!): Boolean!
     enableRoutingRule(id: ID!): RoutingRule!
     disableRoutingRule(id: ID!): RoutingRule!
+
+    createConversationFlow(input: CreateConversationFlowInput!): ConversationFlow!
+    updateConversationFlow(id: ID!, input: UpdateConversationFlowInput!): ConversationFlow!
+    deleteConversationFlow(id: ID!): Boolean!
+    enableConversationFlow(id: ID!): ConversationFlow!
+    disableConversationFlow(id: ID!): ConversationFlow!
+
+    startVirtualAgentSession: VirtualAgentSession!
+    virtualAgentMessage(sessionId: ID!, text: String!): VirtualAgentMessagePayload!
+    markVirtualAgentSelfResolved(sessionId: ID!, articleId: ID!): VirtualAgentSession!
+    prepareVirtualAgentEscalation(sessionId: ID!): VirtualAgentEscalationPayload!
+    abandonVirtualAgentSession(sessionId: ID!): VirtualAgentSession!
   }
 `;
 
@@ -1346,6 +1468,7 @@ export const resolvers = {
     ...notificationResolvers.Query,
     ...assetResolvers.Query,
     ...routingResolvers.Query,
+    ...virtualAgentResolvers.Query,
   },
   Mutation: {
     ...ticketResolvers.Mutation,
@@ -1356,7 +1479,9 @@ export const resolvers = {
     ...notificationResolvers.Mutation,
     ...assetResolvers.Mutation,
     ...routingResolvers.Mutation,
+    ...virtualAgentResolvers.Mutation,
   },
+  VirtualAgentEscalationPayload: virtualAgentResolvers.VirtualAgentEscalationPayload,
   Notification: notificationResolvers.Notification,
   AssetMutationPayload: assetResolvers.AssetMutationPayload,
   Ticket: ticketResolvers.Ticket,

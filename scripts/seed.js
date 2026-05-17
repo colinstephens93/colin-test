@@ -82,6 +82,35 @@ try {
       `).run(adminId);
       console.log('Seeded sample routing rules (hardware → agent, network → team)');
     }
+
+    db.prepare(`
+      INSERT OR IGNORE INTO conversation_flow
+        (id, name, description, intent_keywords, steps, is_enabled, created_by)
+      VALUES (
+        'flow-password-reset',
+        'Password reset',
+        'Self-service password reset guidance',
+        ?,
+        ?,
+        1,
+        ?
+      )
+    `).run(
+      JSON.stringify(['password', 'reset', 'locked out']),
+      JSON.stringify([
+        {
+          prompt: 'I can help with password resets.',
+          response: 'Open the self-service portal and choose Forgot password. Complete MFA when prompted.',
+        },
+        {
+          prompt: 'Still stuck?',
+          response: 'Contact the service desk if MFA fails or your account remains locked after 15 minutes.',
+        },
+      ]),
+      adminId,
+    );
+    console.log('Seeded password-reset virtual agent conversation flow');
+
     const kbCats = [
       { id: 'kb-cat-network', name: 'Network & Connectivity', slug: 'kb-network' },
       { id: 'kb-cat-access', name: 'Access & Identity', slug: 'kb-access' },
