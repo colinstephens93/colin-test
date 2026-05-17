@@ -85,6 +85,13 @@ function Dashboard() {
             onClick={() => navigate('/desk/sla')}
           />
         )}
+        {role === 'admin' && (
+          <NavCard
+            label="Routing rules"
+            description="Category to agent or team assignment"
+            onClick={() => navigate('/desk/routing')}
+          />
+        )}
       </Stack>
 
       <Divider sx={{ mb: 3 }} />

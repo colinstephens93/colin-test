@@ -21,6 +21,7 @@ import TicketQueuePage from './pages/tickets/TicketQueuePage.jsx';
 import ClosedTicketsArchivePage from './pages/desk/ClosedTicketsArchivePage.jsx';
 import ClosureConfigPage from './pages/desk/ClosureConfigPage.jsx';
 import SLAConfigPage from './pages/desk/SLAConfigPage.jsx';
+import RoutingRuleConfigPage from './pages/desk/RoutingRuleConfigPage.jsx';
 import CSATSurveyPage from './pages/survey/CSATSurveyPage.jsx';
 
 function App() {
@@ -174,6 +175,14 @@ function App() {
             element={
               <ErrorBoundary>
                 <SLAConfigPage />
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/desk/routing"
+            element={
+              <ErrorBoundary>
+                <RoutingRuleConfigPage />
               </ErrorBoundary>
             }
           />
