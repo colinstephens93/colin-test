@@ -57,9 +57,31 @@ try {
     console.log(`Admin user already exists: ${adminEmail}`);
   }
 
+  const agentEmail = 'agent@cohort14.local';
+  if (!db.prepare('SELECT id FROM users WHERE email = ?').get(agentEmail)) {
+    const passwordHash = await bcrypt.hash('Agent1234!', 12);
+    db.prepare(`
+      INSERT OR IGNORE INTO users (id, email, password_hash, name, role, status)
+      VALUES (?, ?, ?, 'Desk Agent', 'agent', 'active')
+    `).run(randomUUID(), agentEmail, passwordHash);
+    console.log(`Seeded default agent user: ${agentEmail} / Agent1234!`);
+  }
+
   const adm = db.prepare('SELECT id FROM users WHERE email = ?').get(adminEmail);
   if (adm) {
     const adminId = adm.id;
+    const agentRow = db.prepare('SELECT id FROM users WHERE email = ?').get(agentEmail);
+    if (agentRow) {
+      db.prepare(`
+        INSERT OR IGNORE INTO routing_rule (id, category_id, assignee_id, team_name, is_enabled, created_by)
+        VALUES ('rule-hardware', 'cat-hardware', ?, NULL, 1, ?)
+      `).run(agentRow.id, adminId);
+      db.prepare(`
+        INSERT OR IGNORE INTO routing_rule (id, category_id, assignee_id, team_name, is_enabled, created_by)
+        VALUES ('rule-network-team', 'cat-network', NULL, 'Network Operations', 1, ?)
+      `).run(adminId);
+      console.log('Seeded sample routing rules (hardware → agent, network → team)');
+    }
     const kbCats = [
       { id: 'kb-cat-network', name: 'Network & Connectivity', slug: 'kb-network' },
       { id: 'kb-cat-access', name: 'Access & Identity', slug: 'kb-access' },

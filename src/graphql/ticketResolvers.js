@@ -54,6 +54,7 @@ import {
 import { getSharedLLMClient } from '../services/ai/llmSingleton.js';
 import { persistTicketEmbeddingNonFatal } from '../services/ai/ticketEmbedding.js';
 import { suggestTicketCategoryFromText } from '../services/ai/ticketClassificationService.js';
+import { runPostCreateClassificationAndRouting } from '../services/ai/ticketIntakeService.js';
 import { summarizeTicketThread } from '../services/ai/summarizationService.js';
 import { mapTicketKbLinksForGraphql } from './kbResolvers.js';
 import { mapTicketProblemLinksForGraphql } from '../services/problem/problemRecordService.js';
@@ -79,6 +80,7 @@ function getTicketOrThrow(db, id) {
     `SELECT t.*,
             ts.code  AS status_code,
             tp.code  AS priority_code,
+            asp.code AS ai_suggested_priority_code,
             tc.name  AS category_name,
             tc.slug  AS category_slug,
             tc.is_active AS category_is_active,
@@ -87,6 +89,7 @@ function getTicketOrThrow(db, id) {
      FROM ticket t
      JOIN ticket_status   ts ON ts.id = t.status_id
      JOIN ticket_priority tp ON tp.id = t.priority_id
+     LEFT JOIN ticket_priority asp ON asp.id = t.ai_suggested_priority_id
      LEFT JOIN ticket_category tc ON tc.id = t.category_id
      WHERE t.id = ?`
   ).get(id);
@@ -129,6 +132,10 @@ function mapTicket(row) {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     closureNumber: row.closure_number ?? 0,
+    needsManualTriage: row.needs_manual_triage === 1,
+    routedTeamName: row.routed_team_name ?? null,
+    aiSuggestedPriority: row.ai_suggested_priority_code ?? null,
+    aiSuggestedPriorityConfidence: row.ai_suggested_priority_confidence ?? null,
   };
 }
 
@@ -286,6 +293,9 @@ const Query = {
       const term = `%${filter.search}%`;
       params.push(term, term, term);
     }
+    if (filter.needsManualTriage === true && user.role !== 'user') {
+      conditions.push('t.needs_manual_triage = 1');
+    }
 
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
@@ -301,6 +311,7 @@ const Query = {
       SELECT t.*,
              ts.code  AS status_code,
              tp.code  AS priority_code,
+             asp.code AS ai_suggested_priority_code,
              tc.name  AS category_name,
              tc.slug  AS category_slug,
              tc.is_active AS category_is_active,
@@ -309,6 +320,7 @@ const Query = {
       FROM ticket t
       JOIN ticket_status   ts ON ts.id = t.status_id
       JOIN ticket_priority tp ON tp.id = t.priority_id
+      LEFT JOIN ticket_priority asp ON asp.id = t.ai_suggested_priority_id
       LEFT JOIN ticket_category tc ON tc.id = t.category_id
       ${where}
       ORDER BY ${sortField} ${sortDir}
@@ -558,7 +570,14 @@ const Mutation = {
       title: ticket.title,
     });
 
-    return mapTicket(ticket);
+    if (!categoryId) {
+      await runPostCreateClassificationAndRouting(db, getSharedLLMClient(), id, {
+        title: title.trim(),
+        description: description ?? '',
+      });
+    }
+
+    return mapTicket(getTicketOrThrow(db, id));
   },
 
   updateTicketStatus(_parent, { id, status, resolutionSummary }, { user }) {

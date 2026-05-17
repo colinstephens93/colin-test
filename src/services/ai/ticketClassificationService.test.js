@@ -12,7 +12,8 @@ function mockLlm(generateContent) {
     async generate() {
       return {
         content:
-          generateContent ?? '{"categoryId":"c-soft","categoryName":"Software","confidence":0.9}',
+          generateContent ??
+          '{"categoryId":"c-soft","categoryName":"Software","confidence":0.9,"suggestedPriority":"HIGH","suggestedPriorityConfidence":0.75}',
       };
     },
   };
@@ -34,6 +35,8 @@ describe('TicketClassificationService', () => {
     assert.strictEqual(r.categoryId, 'c-soft');
     assert.strictEqual(r.categoryName, 'Software');
     assert.ok(r.confidence >= 0 && r.confidence <= 1);
+    assert.equal(r.suggestedPriority, 'HIGH');
+    assert.equal(r.suggestedPriorityConfidence, 0.75);
   });
 
   it('rejects suggestions that reference inactive or unknown IDs', async () => {

@@ -58,8 +58,31 @@ function clampConfidence(n) {
   return 0;
 }
 
+const PRIORITY_CODES = new Set(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']);
+
+function parseSuggestedPriority(db, raw) {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return { suggestedPriority: null, suggestedPriorityConfidence: null };
+  }
+  const code = raw.trim().toUpperCase();
+  if (!PRIORITY_CODES.has(code)) {
+    return { suggestedPriority: null, suggestedPriorityConfidence: null };
+  }
+  const row = db.prepare('SELECT id FROM ticket_priority WHERE code = ? AND is_active = 1').get(code);
+  if (!row) {
+    return { suggestedPriority: null, suggestedPriorityConfidence: null };
+  }
+  return { suggestedPriority: code, suggestedPriorityConfidence: null };
+}
+
 /**
- * @typedef {{ categoryId: string; categoryName: string; confidence: number }} CategorySuggestionResult
+ * @typedef {{
+ *   categoryId: string;
+ *   categoryName: string;
+ *   confidence: number;
+ *   suggestedPriority: string | null;
+ *   suggestedPriorityConfidence: number | null;
+ * }} CategorySuggestionResult
  */
 
 /**
@@ -117,8 +140,8 @@ export async function suggestTicketCategoryFromText(llmClient, db, title, descri
     `You classify IT service desk tickets into one canonical category drawn ONLY from Allowed categories IDs.
 
 Reply with ONLY a compact JSON object and no prose:
-{"categoryId":"<exact-id-from-list>","categoryName":"<exact-name-from-row>","confidence":<number between 0 and 1>}
-Use high confidence (>0.7) only when strongly supported.${examples.length ? ' Prefer categories seen in labeled examples when content matches.' : ''}`;
+{"categoryId":"<exact-id-from-list>","categoryName":"<exact-name-from-row>","confidence":<number between 0 and 1>,"suggestedPriority":"CRITICAL"|"HIGH"|"MEDIUM"|"LOW","suggestedPriorityConfidence":<number between 0 and 1>}
+Use high confidence (>0.7) only when strongly supported for categoryId. suggestedPriority is advisory only.${examples.length ? ' Prefer categories seen in labeled examples when content matches.' : ''}`;
 
   const userPrompt = `Allowed categories:
 ${catBullet}${exampleBlock}
@@ -149,10 +172,19 @@ ${truncate(d, 2800)}
   }
 
   const confidence = clampConfidence(Number(parsed.confidence));
+  const priorityBits = parseSuggestedPriority(db, parsed.suggestedPriority);
+  const suggestedPriorityConfidence =
+    parsed.suggestedPriorityConfidence == null
+      ? priorityBits.suggestedPriorityConfidence
+      : clampConfidence(Number(parsed.suggestedPriorityConfidence));
 
   return {
     categoryId: canon.id,
     categoryName: canon.name,
     confidence,
+    suggestedPriority: priorityBits.suggestedPriority,
+    suggestedPriorityConfidence: priorityBits.suggestedPriority
+      ? suggestedPriorityConfidence
+      : null,
   };
 }

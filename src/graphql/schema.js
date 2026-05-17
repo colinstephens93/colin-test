@@ -6,6 +6,7 @@ import { problemResolvers } from './problemResolvers.js';
 import { reportingResolvers } from './reportingResolvers.js';
 import { notificationResolvers } from './notificationResolvers.js';
 import { assetResolvers } from './assetResolvers.js';
+import { routingResolvers } from './routingResolvers.js';
 
 export const typeDefs = `#graphql
 
@@ -418,6 +419,36 @@ export const typeDefs = `#graphql
     categoryName: String!
     """Confidence between 0 and 1 surfaced for REQ-AI-003."""
     confidence: Float!
+    """Advisory priority — not applied to the ticket automatically (REQ-TCR-001.2)."""
+    suggestedPriority: TicketPriorityEnum
+    suggestedPriorityConfidence: Float
+  }
+
+  type RoutingRuleAssignee {
+    id: ID!
+    email: String!
+    name: String!
+  }
+
+  type RoutingRule {
+    id: ID!
+    category: TicketCategory!
+    assignee: RoutingRuleAssignee
+    teamName: String
+    isEnabled: Boolean!
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  input CreateRoutingRuleInput {
+    categoryId: ID!
+    assigneeId: ID
+    teamName: String
+  }
+
+  input UpdateRoutingRuleInput {
+    assigneeId: ID
+    teamName: String
   }
 
   # ─── SLA Config ───────────────────────────────────────────────────────────
@@ -1059,6 +1090,10 @@ export const typeDefs = `#graphql
     createdAt: String!
     updatedAt: String!
     closureNumber: Int!
+    needsManualTriage: Boolean!
+    routedTeamName: String
+    aiSuggestedPriority: TicketPriorityEnum
+    aiSuggestedPriorityConfidence: Float
     attachments: [TicketAttachment!]!
     comments: [TicketComment!]!
     linkedKbArticles: [KBTicketKbLink!]!
@@ -1093,6 +1128,8 @@ export const typeDefs = `#graphql
     assignedTo: ID
     """When true (admin only), return only tickets with no assignee."""
     unassignedOnly: Boolean
+    """Desk roles: tickets flagged for manual triage after low-confidence classification."""
+    needsManualTriage: Boolean
     submitterRef: ID
     search: String
   }
@@ -1173,6 +1210,9 @@ export const typeDefs = `#graphql
     asset(id: ID!): Asset
     assetCategories: [AssetCategory!]!
     departments: [Department!]!
+
+    """Admin: category → agent/team routing rules (WO #40)."""
+    routingRules: [RoutingRule!]!
   }
 
   # ─── Mutations ────────────────────────────────────────────────────────────
@@ -1284,6 +1324,12 @@ export const typeDefs = `#graphql
     deleteAssetCategory(id: ID!): Boolean!
     createDepartment(name: String!): Department!
     updateDepartment(id: ID!, name: String!): Department!
+
+    createRoutingRule(input: CreateRoutingRuleInput!): RoutingRule!
+    updateRoutingRule(id: ID!, input: UpdateRoutingRuleInput!): RoutingRule!
+    deleteRoutingRule(id: ID!): Boolean!
+    enableRoutingRule(id: ID!): RoutingRule!
+    disableRoutingRule(id: ID!): RoutingRule!
   }
 `;
 
@@ -1299,6 +1345,7 @@ export const resolvers = {
     ...reportingResolvers.Query,
     ...notificationResolvers.Query,
     ...assetResolvers.Query,
+    ...routingResolvers.Query,
   },
   Mutation: {
     ...ticketResolvers.Mutation,
@@ -1308,6 +1355,7 @@ export const resolvers = {
     ...problemResolvers.Mutation,
     ...notificationResolvers.Mutation,
     ...assetResolvers.Mutation,
+    ...routingResolvers.Mutation,
   },
   Notification: notificationResolvers.Notification,
   AssetMutationPayload: assetResolvers.AssetMutationPayload,
