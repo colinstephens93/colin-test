@@ -39,6 +39,14 @@ function Dashboard() {
         Welcome. Use the shortcuts below to navigate the portal.
       </Typography>
 
+      <Stack direction="row" spacing={2} flexWrap="wrap" mb={4}>
+        <NavCard
+          label="My profile"
+          description="Display name and timezone"
+          onClick={() => navigate('/profile')}
+        />
+      </Stack>
+
       <Divider sx={{ mb: 3 }} />
 
       <Typography variant="h6" fontWeight={600} mb={2}>Tickets</Typography>
@@ -97,6 +105,20 @@ function Dashboard() {
             label="Conversation flows"
             description="Guided virtual agent intent flows"
             onClick={() => navigate('/desk/conversation-flows')}
+          />
+        )}
+        {role === 'admin' && (
+          <NavCard
+            label="User directory"
+            description="Accounts, roles, and access"
+            onClick={() => navigate('/admin/users')}
+          />
+        )}
+        {role === 'admin' && (
+          <NavCard
+            label="System & SSO"
+            description="Lockout threshold and Cognito settings"
+            onClick={() => navigate('/admin/system-config')}
           />
         )}
       </Stack>

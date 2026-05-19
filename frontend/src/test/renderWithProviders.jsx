@@ -10,6 +10,7 @@ import errorsReducer from '../store/errorsSlice.js';
 import kbReducer from '../store/kbSlice.js';
 import reportingReducer from '../store/reportingSlice.js';
 import ticketQueueReducer from '../store/ticketQueueSlice.js';
+import userReducer from '../store/userSlice.js';
 import theme from '../theme.js';
 
 export function buildStore(preloadedState = {}) {
@@ -20,6 +21,7 @@ export function buildStore(preloadedState = {}) {
       kb: kbReducer,
       reporting: reportingReducer,
       ticketQueue: ticketQueueReducer,
+      user: userReducer,
     },
     preloadedState,
   });

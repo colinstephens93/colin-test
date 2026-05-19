@@ -40,6 +40,16 @@ const CREATE_USER = `
   }
 `;
 
+const USER_BY_ID = `
+  query UserById($id: ID!) {
+    user(id: $id) {
+      id
+      email
+      name
+    }
+  }
+`;
+
 describe('User management GraphQL', () => {
   /** @type {ApolloServer | null} */
   let server = null;
@@ -95,6 +105,24 @@ describe('User management GraphQL', () => {
     const reset = await gql(undefined, REQUEST_RESET, { email: 'admin-gql@test.com' });
     assert.ifError(reset.errors);
     assert.equal(reset.data?.requestPasswordReset, true);
+  });
+
+  it('allows a user to read their own profile', async () => {
+    const userId = randomUUID();
+    const { getWriteDb } = await import('../db/pool.js');
+    const db = getWriteDb();
+    db.prepare(`
+      INSERT INTO users (id, email, password_hash, name, role, status)
+      VALUES (?, 'self@test.com', NULL, 'Self User', 'user', 'active')
+    `).run(userId);
+
+    const own = await gql({ sub: userId, role: 'user' }, USER_BY_ID, { id: userId });
+    assert.ifError(own.errors);
+    assert.equal(own.data?.user?.email, 'self@test.com');
+
+    const other = await gql({ sub: userId, role: 'user' }, USER_BY_ID, { id: adminId });
+    assert.ok(other.errors?.length);
+    assert.equal(other.errors?.[0].extensions?.code, 'FORBIDDEN');
   });
 
   it('admin can create a user', async () => {

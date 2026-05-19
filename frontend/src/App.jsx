@@ -24,6 +24,9 @@ import SLAConfigPage from './pages/desk/SLAConfigPage.jsx';
 import RoutingRuleConfigPage from './pages/desk/RoutingRuleConfigPage.jsx';
 import ConversationFlowConfigPage from './pages/desk/ConversationFlowConfigPage.jsx';
 import VirtualAgentReportingPage from './pages/reporting/VirtualAgentReportingPage.jsx';
+import UserDirectoryPage from './pages/admin/UserDirectoryPage.jsx';
+import SystemConfigPage from './pages/admin/SystemConfigPage.jsx';
+import UserProfilePage from './pages/profile/UserProfilePage.jsx';
 import CSATSurveyPage from './pages/survey/CSATSurveyPage.jsx';
 
 function App() {
@@ -201,6 +204,30 @@ function App() {
             element={
               <ErrorBoundary>
                 <ConversationFlowConfigPage />
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <ErrorBoundary>
+                <UserDirectoryPage />
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/admin/system-config"
+            element={
+              <ErrorBoundary>
+                <SystemConfigPage />
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ErrorBoundary>
+                <UserProfilePage />
               </ErrorBoundary>
             }
           />

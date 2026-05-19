@@ -59,7 +59,10 @@ export const userResolvers = {
     },
 
     user(_parent, { id }, { user }) {
-      requireAdmin(user);
+      requireAuth(user);
+      if (user.role !== 'admin' && user.sub !== id) {
+        throw new ForbiddenError(`Role '${user.role}' is not permitted to perform this action`);
+      }
       const db = getReadDb();
       return getUserById(db, id);
     },
